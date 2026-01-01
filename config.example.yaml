@@ -1,0 +1,165 @@
+# ASR Dashboard Configuration File
+# Copy this file to config.yaml and fill in your values
+# DO NOT commit config.yaml to version control!
+
+# =============================================================================
+# API Keys for Remote ASR Services
+# =============================================================================
+api_keys:
+  # OpenAI Whisper API
+  openai_api_key: ""
+  openai_base_url: ""  # Optional: custom endpoint for OpenAI-compatible APIs
+
+  # Groq Whisper API (ultra-fast inference)
+  groq_api_key: ""
+
+  # Azure OpenAI Whisper
+  azure_api_key: ""
+  azure_endpoint: ""  # e.g., https://your-resource.openai.azure.com
+  azure_deployment_name: "whisper"
+
+  # HuggingFace Token (for Pyannote speaker diarization)
+  huggingface_token: ""
+
+  # Custom API
+  custom_api_url: "http://localhost:8000/transcribe"
+  custom_api_key: ""
+
+# =============================================================================
+# Model Settings
+# =============================================================================
+models:
+  # Default ASR model
+  default_model: "whisperx-large-v3"
+
+  # Whisper settings
+  whisper:
+    model_size: "large-v3"  # tiny, base, small, medium, large-v2, large-v3
+    device: "auto"  # auto, cuda, cpu (auto detects CUDA/ROCm)
+    compute_type: "auto"  # auto, float16, int8, float32
+    batch_size: 16
+    beam_size: 5
+    word_timestamps: true
+    vad_filter: true
+    gpu_memory_fraction: 0.9  # Limit GPU memory usage (0.0-1.0)
+
+  # FunASR settings
+  funasr:
+    model_type: "paraformer"  # paraformer, paraformer-en
+    enable_punctuation: true
+    enable_vad: true
+
+  # SenseVoice settings
+  sensevoice:
+    model_variant: "small"  # small, large
+    keep_emotions: true
+    keep_events: true
+
+# =============================================================================
+# Speaker Diarization Settings
+# =============================================================================
+diarization:
+  # Default backend: auto, transformers_ecapa, resemblyzer, speechbrain, pyannote, simple
+  # - auto: Auto-select best available (recommended)
+  # - transformers_ecapa: HuggingFace Transformers, PyTorch 2.9+ compatible (recommended)
+  # - resemblyzer: Lightweight d-vector embeddings
+  # - speechbrain: ECAPA-TDNN (requires PyTorch < 2.9)
+  # - pyannote: State-of-the-art, requires HF Token (requires PyTorch < 2.9)
+  # - simple: MFCC + clustering, no ML dependencies
+  default_backend: "auto"
+
+  # Maximum number of speakers to detect (0 = auto)
+  max_speakers: 10
+
+  # Merge segments from same speaker if gap is smaller than this (seconds)
+  merge_gap_threshold: 0.5
+
+# =============================================================================
+# Audio Processing Settings
+# =============================================================================
+audio:
+  # Target sample rate for ASR (16000 recommended)
+  sample_rate: 16000
+
+  # Convert to mono
+  mono: true
+
+  # Segmentation settings for long audio
+  segmentation:
+    # Segmentation strategy: hybrid, vad, duration
+    strategy: "hybrid"
+
+    # Target segment duration (seconds)
+    target_duration: 30.0
+
+    # Minimum segment length (seconds)
+    min_segment_length: 5.0
+
+    # Maximum segment length (seconds)
+    max_segment_length: 60.0
+
+    # Overlap between segments (seconds)
+    overlap: 0.5
+
+    # Silence detection threshold (dB)
+    silence_threshold: -40.0
+
+    # Minimum silence duration to consider as boundary (seconds)
+    min_silence_duration: 0.3
+
+  # Vocal separation (music removal)
+  vocal_separation:
+    enabled: false
+    model: "htdemucs"  # htdemucs, htdemucs_ft, mdx_extra
+
+# =============================================================================
+# Output Settings
+# =============================================================================
+output:
+  # Default output directory (relative to project root)
+  output_dir: "output"
+
+  # Default export format: txt, srt, vtt, json, ass
+  default_format: "srt"
+
+  # Auto-save transcription after completion
+  auto_save: false
+
+  # Include speaker labels in text output
+  include_speakers: true
+
+# =============================================================================
+# Application Settings
+# =============================================================================
+app:
+  # Temporary directory (empty = system temp)
+  temp_dir: ""
+
+  # Clean up temporary files after transcription
+  cleanup_temp: true
+
+  # Language for UI (not implemented yet)
+  language: "en"
+
+  # Theme: light, dark, system
+  theme: "system"
+
+  # Check for updates on startup
+  check_updates: false
+
+# =============================================================================
+# Logging Settings
+# =============================================================================
+logging:
+  # Log level: DEBUG, INFO, WARNING, ERROR
+  level: "INFO"
+
+  # Log directory (empty = no file logging)
+  log_dir: ""
+
+  # Maximum log file size (MB)
+  max_file_size: 10
+
+  # Number of backup log files to keep
+  backup_count: 5
+

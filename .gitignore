@@ -1,0 +1,90 @@
+# Configuration file with sensitive data
+config.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environment
+venv/
+ENV/
+env/
+.venv/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+temp/
+tmp/
+
+# Model files (large)
+*.pt
+*.pth
+*.bin
+*.onnx
+pretrained_models/
+
+# Audio/Video files (for testing)
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.mp4
+*.mkv
+*.avi
+
+# Output files
+output/*
+!output/.gitkeep
+exports/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Project specific folders to exclude (keep only src/)
+cs_fun/
+.venv_directml/
+
+# README update files (temporary)
+README_UPDATE.md
+UPDATE_SUMMARY.md
+VOCAL_SEPARATION_GUIDE.md
+test.py
+

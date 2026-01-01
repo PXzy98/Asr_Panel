@@ -1,0 +1,115 @@
+
+# ASR Dashboard - Requirements for AMD ROCm 6.4.2
+# ================================================
+# This file is optimized for AMD GPUs with ROCm 6.4.2
+#
+# Installation:
+# 1. First install PyTorch with ROCm support:
+#    pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/rocm6.2
+#    (Note: As of Dec 2024, PyTorch wheels are available up to ROCm 6.2)
+#
+# 2. Then install these requirements:
+#    pip install -r requirements-rocm.txt
+#
+# Make sure ROCm 6.4.2 is installed on your system:
+#    https://rocm.docs.amd.com/en/latest/deploy/linux/quick_start.html
+
+# ================================================
+# Qt UI Framework
+# ================================================
+PyQt6>=6.6.0
+PyQt6-WebEngine>=6.6.0
+PyQt6-Fluent-Widgets>=1.4.0
+
+# ================================================
+# ASR Models - Local
+# ================================================
+openai-whisper>=20231117
+whisperx>=3.1.1
+funasr>=1.0.0
+faster-whisper>=1.0.0
+# sensevoice - installed via funasr
+
+# ================================================
+# ASR Models - Remote API
+# ================================================
+openai>=1.0.0
+httpx>=0.25.0
+
+# ================================================
+# Audio Processing
+# ================================================
+ffmpeg-python>=0.2.0
+pydub>=0.25.1
+librosa>=0.10.1
+soundfile>=0.12.1
+demucs>=4.0.1
+noisereduce>=3.0.0
+
+# ================================================
+# Speaker Diarization - Open Source Options
+# ================================================
+# Option 1: pyannote (requires HF token but fully open source)
+pyannote.audio>=3.1.1
+# Option 2: speechbrain (fully open, no token needed)
+speechbrain>=1.0.0
+# Option 3: resemblyzer (lightweight)
+resemblyzer>=0.1.3
+spectralcluster>=0.2.0
+
+# ================================================
+# ML & Clustering
+# ================================================
+scikit-learn>=1.3.0
+umap-learn>=0.5.0
+
+# ================================================
+# Core Dependencies
+# ================================================
+numpy>=1.24.0,<2.0.0  # NumPy 2.0 may have compatibility issues with some libs
+tqdm>=4.66.0
+requests>=2.31.0
+PyYAML>=6.0.0
+
+# ================================================
+# Export Formats
+# ================================================
+srt>=3.5.3
+webvtt-py>=0.4.6
+
+# ================================================
+# Testing
+# ================================================
+pytest>=7.0.0
+pytest-cov>=4.0.0
+
+# ================================================
+# ROCm-specific notes:
+# ================================================
+#
+# 1. PyTorch ROCm wheels are NOT included here because they must be installed
+#    from a special index URL. Install PyTorch first:
+#
+#    # For ROCm 6.2 (closest available to 6.4.2):
+#    pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/rocm6.2
+#
+#    # Check available ROCm versions at:
+#    # https://download.pytorch.org/whl/rocm6.2/
+#
+# 2. Verify ROCm is working:
+#    python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0))"
+#
+# 3. If you have issues, set environment variable:
+#    export HSA_OVERRIDE_GFX_VERSION=11.0.0  # For RDNA3 (RX 7000 series)
+#    export HSA_OVERRIDE_GFX_VERSION=10.3.0  # For RDNA2 (RX 6000 series)
+#
+# 4. For best performance with ROCm:
+#    - Use float16 compute type (default when auto-detected)
+#    - Ensure ROCm drivers are up to date
+#    - Use batch_size appropriate for your VRAM (8-16 recommended)
+#
+# 5. Known limitations:
+#    - WhisperX works well with ROCm
+#    - FunASR/SenseVoice work with ROCm (via PyTorch backend)
+#    - Some features may fall back to CPU if not ROCm-compatible
+

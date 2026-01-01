@@ -1,0 +1,63 @@
+api_keys:
+  openai_api_key: ''
+  openai_base_url: ''
+  groq_api_key: ''
+  azure_api_key: ''
+  azure_endpoint: ''
+  azure_deployment_name: whisper
+  huggingface_token: ''
+  custom_api_url: http://localhost:8000/transcribe
+  custom_api_key: ''
+models:
+  default_model: whisperx-large-v3
+  whisper:
+    model_size: large-v3
+    device: auto
+    compute_type: auto
+    batch_size: 16
+    beam_size: 5
+    word_timestamps: true
+    vad_filter: true
+  funasr:
+    model_type: paraformer
+    enable_punctuation: true
+    enable_vad: true
+    gpu_memory_fraction: 0.9
+  sensevoice:
+    model_variant: small
+    keep_emotions: true
+    keep_events: true
+diarization:
+  default_backend: auto
+  max_speakers: 10
+  merge_gap_threshold: 0.5
+audio:
+  sample_rate: 16000
+  mono: true
+  segmentation:
+    strategy: hybrid
+    target_duration: 30.0
+    min_segment_length: 5.0
+    max_segment_length: 60.0
+    overlap: 0.5
+    silence_threshold: -40.0
+    min_silence_duration: 0.3
+  vocal_separation:
+    enabled: false
+    model: htdemucs
+output:
+  output_dir: output
+  default_format: srt
+  auto_save: false
+  include_speakers: true
+app:
+  temp_dir: ''
+  cleanup_temp: true
+  language: en
+  theme: system
+  check_updates: false
+logging:
+  level: INFO
+  log_dir: ''
+  max_file_size: 10
+  backup_count: 5
