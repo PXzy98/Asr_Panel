@@ -99,7 +99,7 @@ def check_ffmpeg() -> bool:
 
 def print_startup_info():
     """Print startup information about available backends."""
-    from src.utils.device import check_dependencies, get_device_info
+    from src.utils.device import check_dependencies, get_device_info, get_best_gpu_index
 
     print("=" * 50)
     print("ASR Dashboard - Startup Check")
@@ -128,9 +128,27 @@ def print_startup_info():
     else:
         print("ℹ️  GPU: Not available (CPU mode)")
 
-    # Device info
-    device_info = get_device_info()
-    print(f"🖥️  Device: {device_info.device_name} ({device_info.backend})")
+    # Show all GPUs if multiple detected
+    if deps["gpu_count"] > 1:
+        best_idx = get_best_gpu_index()
+        print(f"🔍 Detected {deps['gpu_count']} GPUs:")
+        for gpu in deps["gpus"]:
+            marker = " ⭐" if gpu["index"] == best_idx else ""
+            cc_str = f", CC {gpu['compute_capability']}" if gpu.get('compute_capability') else ""
+            mem_str = f", {gpu.get('memory_gb', '?')} GB" if gpu.get('memory_gb') else ""
+            print(f"   GPU {gpu['index']}: {gpu['name']}{mem_str}{cc_str}{marker}")
+        if best_idx is not None:
+            print(f"   ⭐ = Auto-selected best GPU (cuda:{best_idx})")
+        print(f"   💡 Tip: Select GPU in Settings > Model tab if auto-selection is wrong")
+    elif deps["gpu_count"] == 1 and deps["gpus"]:
+        gpu = deps["gpus"][0]
+        cc_str = f", CC {gpu['compute_capability']}" if gpu.get('compute_capability') else ""
+        mem_str = f", {gpu.get('memory_gb', '?')} GB" if gpu.get('memory_gb') else ""
+        print(f"🖥️  GPU 0: {gpu['name']}{mem_str}{cc_str}")
+    else:
+        # CPU info
+        device_info = get_device_info()
+        print(f"🖥️  Device: {device_info.device_name} ({device_info.backend})")
 
     # FFmpeg status
     if deps["ffmpeg"]:

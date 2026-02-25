@@ -24,6 +24,7 @@ class FasterWhisperModel(BaseASRModel):
 
     def __init__(self, config: Optional[ASRConfig] = None):
         super().__init__(config)
+        self._device = "cpu"
 
     @property
     def name(self) -> str:
@@ -44,21 +45,32 @@ class FasterWhisperModel(BaseASRModel):
 
         # Determine device and compute type
         device = self.config.device
-        if device == "auto":
-            import torch
-            device = "cuda" if torch.cuda.is_available() else "cpu"
+        device_index = 0
+        if device.startswith("cuda"):
+            if ":" in device:
+                try:
+                    device_index = int(device.split(":", 1)[1])
+                except Exception:
+                    device_index = 0
+            device = "cuda"
+        elif device.startswith("xpu") or device == "dml":
+            print(f"Note: Faster-Whisper doesn't support {self.config.device}, falling back to CPU")
+            device = "cpu"
+            device_index = 0
+        self._device = f"cuda:{device_index}" if device == "cuda" else device
 
         compute_type = self.config.compute_type
         if compute_type == "auto":
             compute_type = "float16" if device == "cuda" else "int8"
 
         print(f"Loading Faster-Whisper {self.config.model_size}")
-        print(f"Device: {device}, Compute type: {compute_type}")
+        print(f"Device: {self._device}, Compute type: {compute_type}")
 
         try:
             self._model = WhisperModel(
                 self.config.model_size,
                 device=device,
+                device_index=device_index,
                 compute_type=compute_type,
             )
             self._is_loaded = True

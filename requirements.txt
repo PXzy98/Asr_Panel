@@ -3,14 +3,20 @@ PyQt6>=6.6.0
 PyQt6-WebEngine>=6.6.0
 PyQt6-Fluent-Widgets>=1.4.0
 
+# NVIDIA RTX 2080 Ti / CUDA 11.8 stack (install first)
+# python -m pip install --upgrade pip
+# pip install --index-url https://download.pytorch.org/whl/cu118 \
+#     torch==2.2.1+cu118 torchvision==0.17.1+cu118 torchaudio==2.2.1+cu118
+# If you prefer CUDA 12.1 wheels, switch the index URL to /cu121 and match versions.
+
 # ASR Models - Local
 openai-whisper>=20231117
-whisperx>=3.1.1
+whisperx==3.1.1  # torch 2.2.x friendly; avoid newer builds that require 2.8+
 funasr>=1.0.0
-# faster-whisper>=1.0.0  # 可选：高性能版本（AMD GPU 可能有兼容性问题）
+faster-whisper>=1.0.0  # CUDA paths validated on RTX 2080 Ti
 # sensevoice - installed via funasr
 
-# New: AMD GPU optimized
+# GPU Acceleration Helpers
 transformers>=4.35.0
 accelerate>=0.25.0
 
@@ -41,10 +47,10 @@ scikit-learn>=1.3.0
 umap-learn>=0.5.0
 
 # Utilities
+typing>=3.7.4.3  # resemblyzer metadata still declares this dependency
 numpy>=2.0.0
 # PyTorch - 请手动安装，避免覆盖已有版本
-# torch>=2.0.0
-# torchaudio>=2.0.0
+# (See NVIDIA CUDA section above for the recommended wheel command.)
 tqdm>=4.66.0
 requests>=2.31.0
 PyYAML>=6.0.0

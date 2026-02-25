@@ -17,16 +17,8 @@ CONFIG_EXAMPLE = CONFIG_DIR / "config.example.yaml"
 
 @dataclass
 class APIKeysConfig:
-    """API keys configuration."""
-    openai_api_key: str = ""
-    openai_base_url: str = ""
-    groq_api_key: str = ""
-    azure_api_key: str = ""
-    azure_endpoint: str = ""
-    azure_deployment_name: str = "whisper"
+    """API keys configuration (only HuggingFace token for diarization)."""
     huggingface_token: str = ""
-    custom_api_url: str = "http://localhost:8000/transcribe"
-    custom_api_key: str = ""
 
 
 @dataclass
@@ -59,12 +51,29 @@ class SenseVoiceConfig:
 
 
 @dataclass
+class Qwen3Config:
+    """Qwen3 ASR model configuration."""
+    model_variant: str = "1.7b"  # 0.6b, 1.7b
+    enable_force_alignment: bool = False  # Enable word-level timestamps via Qwen3-ForcedAligner
+    gpu_memory_fraction: float = 0.9
+
+
+@dataclass
+class VibeVoiceConfig:
+    """VibeVoice ASR model configuration."""
+    hotwords: str = ""  # Custom hotwords for better recognition (names, terms)
+    gpu_memory_fraction: float = 0.9
+
+
+@dataclass
 class ModelsConfig:
     """Models configuration."""
     default_model: str = "whisperx-large-v3"
     whisper: WhisperConfig = field(default_factory=WhisperConfig)
     funasr: FunASRConfig = field(default_factory=FunASRConfig)
     sensevoice: SenseVoiceConfig = field(default_factory=SenseVoiceConfig)
+    qwen3: Qwen3Config = field(default_factory=Qwen3Config)
+    vibevoice: VibeVoiceConfig = field(default_factory=VibeVoiceConfig)
 
 
 @dataclass
@@ -233,19 +242,11 @@ class ConfigManager:
         """Convert dictionary to Config object."""
         config = Config()
 
-        # API Keys
+        # API Keys (only HuggingFace token)
         if 'api_keys' in data:
             ak = data['api_keys']
             config.api_keys = APIKeysConfig(
-                openai_api_key=ak.get('openai_api_key', ''),
-                openai_base_url=ak.get('openai_base_url', ''),
-                groq_api_key=ak.get('groq_api_key', ''),
-                azure_api_key=ak.get('azure_api_key', ''),
-                azure_endpoint=ak.get('azure_endpoint', ''),
-                azure_deployment_name=ak.get('azure_deployment_name', 'whisper'),
                 huggingface_token=ak.get('huggingface_token', ''),
-                custom_api_url=ak.get('custom_api_url', 'http://localhost:8000/transcribe'),
-                custom_api_key=ak.get('custom_api_key', ''),
             )
 
         # Models
@@ -279,6 +280,21 @@ class ConfigManager:
                     model_variant=s.get('model_variant', 'small'),
                     keep_emotions=s.get('keep_emotions', True),
                     keep_events=s.get('keep_events', True),
+                )
+
+            if 'qwen3' in m:
+                q = m['qwen3']
+                config.models.qwen3 = Qwen3Config(
+                    model_variant=q.get('model_variant', 'turbo'),
+                    enable_force_alignment=q.get('enable_force_alignment', False),
+                    gpu_memory_fraction=q.get('gpu_memory_fraction', 0.9),
+                )
+
+            if 'vibevoice' in m:
+                v = m['vibevoice']
+                config.models.vibevoice = VibeVoiceConfig(
+                    hotwords=v.get('hotwords', ''),
+                    gpu_memory_fraction=v.get('gpu_memory_fraction', 0.9),
                 )
 
         # Diarization
@@ -352,15 +368,7 @@ class ConfigManager:
         """Convert Config object to dictionary."""
         return {
             'api_keys': {
-                'openai_api_key': config.api_keys.openai_api_key,
-                'openai_base_url': config.api_keys.openai_base_url,
-                'groq_api_key': config.api_keys.groq_api_key,
-                'azure_api_key': config.api_keys.azure_api_key,
-                'azure_endpoint': config.api_keys.azure_endpoint,
-                'azure_deployment_name': config.api_keys.azure_deployment_name,
                 'huggingface_token': config.api_keys.huggingface_token,
-                'custom_api_url': config.api_keys.custom_api_url,
-                'custom_api_key': config.api_keys.custom_api_key,
             },
             'models': {
                 'default_model': config.models.default_model,
@@ -382,6 +390,15 @@ class ConfigManager:
                     'model_variant': config.models.sensevoice.model_variant,
                     'keep_emotions': config.models.sensevoice.keep_emotions,
                     'keep_events': config.models.sensevoice.keep_events,
+                },
+                'qwen3': {
+                    'model_variant': config.models.qwen3.model_variant,
+                    'enable_force_alignment': config.models.qwen3.enable_force_alignment,
+                    'gpu_memory_fraction': config.models.qwen3.gpu_memory_fraction,
+                },
+                'vibevoice': {
+                    'hotwords': config.models.vibevoice.hotwords,
+                    'gpu_memory_fraction': config.models.vibevoice.gpu_memory_fraction,
                 },
             },
             'diarization': {

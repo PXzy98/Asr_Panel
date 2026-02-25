@@ -138,6 +138,15 @@ class AudioProcessor:
         Returns:
             List of AudioSegment objects.
         """
+        if segment_duration <= 0:
+            raise ValueError("segment_duration must be > 0")
+        if overlap < 0:
+            raise ValueError("overlap must be >= 0")
+        if overlap >= segment_duration:
+            raise ValueError(
+                f"overlap ({overlap}) must be smaller than segment_duration ({segment_duration})"
+            )
+
         total_duration = self.get_media_duration(audio_path)
         segments = []
 

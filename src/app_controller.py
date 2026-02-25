@@ -60,8 +60,7 @@ class AppController(QObject):
 
         Args:
             model_name: Model identifier string.
-                Local models: whisperx-*, funasr-*, sensevoice-*
-                Remote APIs: openai-api, groq-api, azure-api, custom-api
+                Local models: whisperx-*, funasr-*, sensevoice-*, transformers-whisper-*
 
         Returns:
             ASR model instance.
@@ -78,33 +77,6 @@ class AppController(QObject):
             vad_filter=whisper_cfg.vad_filter
         )
 
-        # Remote API models
-        if model_name.endswith("-api") or model_name.startswith("api-"):
-            from src.models.remote_api import get_remote_model
-
-            api_name = model_name.replace("-api", "").replace("api-", "")
-            api_keys = self.config.api_keys
-
-            # Get appropriate API key from config
-            api_key = None
-            kwargs = {"config": config}
-
-            if api_name == "openai":
-                api_key = api_keys.openai_api_key
-                if api_keys.openai_base_url:
-                    kwargs["base_url"] = api_keys.openai_base_url
-            elif api_name == "groq":
-                api_key = api_keys.groq_api_key
-            elif api_name == "azure":
-                api_key = api_keys.azure_api_key
-                kwargs["endpoint"] = api_keys.azure_endpoint
-                kwargs["deployment_name"] = api_keys.azure_deployment_name
-            elif api_name == "custom":
-                api_key = api_keys.custom_api_key
-                kwargs["api_url"] = api_keys.custom_api_url
-
-            kwargs["api_key"] = api_key or None
-            return get_remote_model(api_name, **kwargs)
 
         # Local models
         # AMD GPU optimized Whisper (using Transformers)
@@ -201,6 +173,39 @@ class AppController(QObject):
                 model_variant=variant,
                 keep_emotions=sv_cfg.keep_emotions,
                 keep_events=sv_cfg.keep_events
+            )
+
+        elif model_name.startswith("qwen3"):
+            from src.models.qwen3_asr_model import Qwen3ASRModel
+
+            qwen3_cfg = self.config.models.qwen3
+            variant = qwen3_cfg.model_variant
+
+            # Parse variant from name
+            if "1.7b" in model_name.lower():
+                variant = "1.7b"
+            elif "0.6b" in model_name.lower():
+                variant = "0.6b"
+
+            # Check for force alignment option
+            enable_alignment = qwen3_cfg.enable_force_alignment
+
+            return Qwen3ASRModel(
+                config,
+                model_variant=variant,
+                enable_force_alignment=enable_alignment,
+                gpu_memory_fraction=qwen3_cfg.gpu_memory_fraction
+            )
+
+        elif model_name.startswith("vibevoice"):
+            from src.models.vibevoice_asr_model import VibeVoiceASRModel
+
+            vv_cfg = self.config.models.vibevoice
+
+            return VibeVoiceASRModel(
+                config,
+                hotwords=vv_cfg.hotwords,
+                gpu_memory_fraction=vv_cfg.gpu_memory_fraction
             )
 
         else:

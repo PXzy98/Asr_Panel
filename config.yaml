@@ -1,18 +1,10 @@
 api_keys:
-  openai_api_key: ''
-  openai_base_url: ''
-  groq_api_key: ''
-  azure_api_key: ''
-  azure_endpoint: ''
-  azure_deployment_name: whisper
   huggingface_token: ''
-  custom_api_url: http://localhost:8000/transcribe
-  custom_api_key: ''
 models:
   default_model: whisperx-large-v3
   whisper:
     model_size: large-v3
-    device: auto
+    device: cuda:0
     compute_type: auto
     batch_size: 16
     beam_size: 5
@@ -22,11 +14,17 @@ models:
     model_type: paraformer
     enable_punctuation: true
     enable_vad: true
-    gpu_memory_fraction: 0.9
   sensevoice:
     model_variant: small
     keep_emotions: true
     keep_events: true
+  qwen3:
+    model_variant: 1.7b
+    enable_force_alignment: false
+    gpu_memory_fraction: 0.9
+  vibevoice:
+    hotwords: ''
+    gpu_memory_fraction: 0.9
 diarization:
   default_backend: auto
   max_speakers: 10

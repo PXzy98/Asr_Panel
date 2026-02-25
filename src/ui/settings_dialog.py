@@ -129,8 +129,6 @@ class SettingsDialog(MessageBoxBase):
         # Model tab
         self._setup_model_tab()
 
-        # API tab
-        self._setup_api_tab()
 
         # Buttons
         self.yesButton.setText("Save")
@@ -280,75 +278,6 @@ class SettingsDialog(MessageBoxBase):
 
         self.tabs.addTab(model_tab, "Model")
 
-    def _setup_api_tab(self):
-        """Setup API settings tab."""
-        api_tab = QWidget()
-        api_layout = QVBoxLayout(api_tab)
-        api_layout.setContentsMargins(20, 20, 20, 20)
-        api_layout.setSpacing(16)
-
-        # OpenAI Card
-        openai_card = CardWidget()
-        openai_layout = QVBoxLayout(openai_card)
-        openai_layout.setContentsMargins(16, 16, 16, 16)
-        openai_layout.setSpacing(12)
-
-        openai_title = StrongBodyLabel("OpenAI API")
-        openai_layout.addWidget(openai_title)
-
-        key_row = QHBoxLayout()
-        key_row.addWidget(BodyLabel("API Key:"))
-        self.openai_key_edit = LineEdit()
-        self.openai_key_edit.setPlaceholderText("sk-...")
-        self.openai_key_edit.setEchoMode(LineEdit.EchoMode.Password)
-        key_row.addWidget(self.openai_key_edit, 1)
-        openai_layout.addLayout(key_row)
-
-        api_layout.addWidget(openai_card)
-
-        # Groq Card
-        groq_card = CardWidget()
-        groq_layout = QVBoxLayout(groq_card)
-        groq_layout.setContentsMargins(16, 16, 16, 16)
-        groq_layout.setSpacing(12)
-
-        groq_title = StrongBodyLabel("Groq API")
-        groq_layout.addWidget(groq_title)
-
-        groq_key_row = QHBoxLayout()
-        groq_key_row.addWidget(BodyLabel("API Key:"))
-        self.groq_key_edit = LineEdit()
-        self.groq_key_edit.setPlaceholderText("gsk_...")
-        self.groq_key_edit.setEchoMode(LineEdit.EchoMode.Password)
-        groq_key_row.addWidget(self.groq_key_edit, 1)
-        groq_layout.addLayout(groq_key_row)
-
-        api_layout.addWidget(groq_card)
-
-        # HuggingFace Card
-        hf_card = CardWidget()
-        hf_layout = QVBoxLayout(hf_card)
-        hf_layout.setContentsMargins(16, 16, 16, 16)
-        hf_layout.setSpacing(12)
-
-        hf_title = StrongBodyLabel("Hugging Face (for Pyannote)")
-        hf_layout.addWidget(hf_title)
-
-        hf_key_row = QHBoxLayout()
-        hf_key_row.addWidget(BodyLabel("Token:"))
-        self.hf_token_edit = LineEdit()
-        self.hf_token_edit.setPlaceholderText("hf_...")
-        self.hf_token_edit.setEchoMode(LineEdit.EchoMode.Password)
-        hf_key_row.addWidget(self.hf_token_edit, 1)
-        hf_layout.addLayout(hf_key_row)
-
-        hf_note = CaptionLabel("Required for Pyannote diarization backend")
-        hf_layout.addWidget(hf_note)
-
-        api_layout.addWidget(hf_card)
-        api_layout.addStretch()
-
-        self.tabs.addTab(api_tab, "API Keys")
 
     def _browse_output_dir(self):
         """Browse for output directory."""
@@ -428,9 +357,6 @@ class SettingsDialog(MessageBoxBase):
         self.batch_spin.setValue(self.settings.value("batch_size", 8, type=int))
         self.cache_dir_edit.setText(self.settings.value("cache_dir", ""))
 
-        self.openai_key_edit.setText(self.settings.value("openai_key", ""))
-        self.groq_key_edit.setText(self.settings.value("groq_key", ""))
-        self.hf_token_edit.setText(self.settings.value("hf_token", ""))
 
     def _save_settings(self):
         """Save settings to QSettings."""
@@ -448,9 +374,6 @@ class SettingsDialog(MessageBoxBase):
         self.settings.setValue("batch_size", self.batch_spin.value())
         self.settings.setValue("cache_dir", self.cache_dir_edit.text())
 
-        self.settings.setValue("openai_key", self.openai_key_edit.text())
-        self.settings.setValue("groq_key", self.groq_key_edit.text())
-        self.settings.setValue("hf_token", self.hf_token_edit.text())
 
     def hideEvent(self, event):
         """Handle dialog hide - save settings if accepted."""

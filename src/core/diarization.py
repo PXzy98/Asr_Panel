@@ -21,6 +21,18 @@ warnings.filterwarnings('ignore', message='.*pkg_resources is deprecated.*')
 warnings.filterwarnings('ignore', message='.*Triton kernels.*')
 
 
+def _normalize_cuda_device(device: str) -> Tuple[str, int]:
+    """Normalize device string for libraries that expect plain 'cuda' plus index."""
+    if not device or not device.startswith("cuda"):
+        return device, 0
+    if ":" not in device:
+        return "cuda", 0
+    try:
+        return "cuda", int(device.split(":", 1)[1])
+    except Exception:
+        return "cuda", 0
+
+
 def _get_hf_token() -> Optional[str]:
     """Get HuggingFace token from config file."""
     try:
@@ -106,12 +118,21 @@ class SpeechBrainDiarizer(BaseDiarizer):
         try:
             from speechbrain.inference.speaker import EncoderClassifier
             from speechbrain.inference.VAD import VAD
+            runtime_device = self.device
+            if runtime_device.startswith("cuda"):
+                runtime_device, runtime_idx = _normalize_cuda_device(runtime_device)
+                try:
+                    import torch
+                    if torch.cuda.is_available():
+                        torch.cuda.set_device(runtime_idx)
+                except Exception:
+                    pass
 
             # Load speaker embedding model (ECAPA-TDNN)
             self._embedding_model = EncoderClassifier.from_hparams(
                 source="speechbrain/spkrec-ecapa-voxceleb",
                 savedir="pretrained_models/spkrec-ecapa-voxceleb",
-                run_opts={"device": self.device}
+                run_opts={"device": runtime_device}
             )
 
             # Load VAD model
@@ -119,7 +140,7 @@ class SpeechBrainDiarizer(BaseDiarizer):
                 self._vad_model = VAD.from_hparams(
                     source="speechbrain/vad-crdnn-libriparty",
                     savedir="pretrained_models/vad-crdnn-libriparty",
-                    run_opts={"device": self.device}
+                    run_opts={"device": runtime_device}
                 )
             except Exception:
                 self._vad_model = None
@@ -368,7 +389,16 @@ class ResemblyzerDiarizer(BaseDiarizer):
             return
 
         from resemblyzer import VoiceEncoder
-        self._encoder = VoiceEncoder(device=self.device)
+        runtime_device = self.device
+        if runtime_device.startswith("cuda"):
+            runtime_device, runtime_idx = _normalize_cuda_device(runtime_device)
+            try:
+                import torch
+                if torch.cuda.is_available():
+                    torch.cuda.set_device(runtime_idx)
+            except Exception:
+                pass
+        self._encoder = VoiceEncoder(device=runtime_device)
         self._is_loaded = True
 
     def diarize(self, audio_path: str, num_speakers: Optional[int] = None) -> List[SpeakerSegment]:
@@ -473,10 +503,10 @@ class PyAnnoteDiarizer(BaseDiarizer):
 
         # Use GPU if available (CUDA or ROCm)
         # Pyannote only supports CUDA, not XPU or DirectML
-        actual_device = get_torch_device()
-        if self.device == "cuda" and actual_device == "cuda":
-            self._pipeline.to(torch.device("cuda"))
-        elif self.device in ("xpu", "dml"):
+        actual_device = get_torch_device(self.device)
+        if actual_device.startswith("cuda"):
+            self._pipeline.to(torch.device(actual_device))
+        elif self.device.startswith("xpu") or self.device == "dml":
             # Pyannote doesn't support Intel XPU or DirectML
             # Keep on CPU
             print(f"Note: Pyannote diarization doesn't support {self.device}, using CPU")
@@ -628,6 +658,8 @@ class TransformersEcapaDiarizer(BaseDiarizer):
         self._model = None
         self._processor = None
         self._is_loaded = False
+        self._runtime_device = device
+        self._runtime_device_index = 0
 
     def is_available(self) -> bool:
         """Check if transformers with audio support is available."""
@@ -652,6 +684,19 @@ class TransformersEcapaDiarizer(BaseDiarizer):
         from transformers import AutoFeatureExtractor, AutoModel
 
         print(f"Loading speaker embedding model: {self.model_name}")
+        runtime_device = self.device
+        if runtime_device.startswith("cuda"):
+            runtime_device, runtime_idx = _normalize_cuda_device(runtime_device)
+            self._runtime_device = runtime_device
+            self._runtime_device_index = runtime_idx
+            try:
+                if torch.cuda.is_available():
+                    torch.cuda.set_device(runtime_idx)
+            except Exception:
+                pass
+        else:
+            self._runtime_device = runtime_device
+            self._runtime_device_index = 0
 
         try:
             # Try loading as a standard transformers model
@@ -665,9 +710,9 @@ class TransformersEcapaDiarizer(BaseDiarizer):
             )
 
             # Move to device
-            if self.device == "cuda" and torch.cuda.is_available():
+            if self._runtime_device == "cuda" and torch.cuda.is_available():
                 self._model = self._model.cuda()
-            elif self.device == "rocm" and torch.cuda.is_available():
+            elif self._runtime_device == "rocm" and torch.cuda.is_available():
                 # ROCm uses cuda API
                 self._model = self._model.cuda()
 
@@ -694,7 +739,7 @@ class TransformersEcapaDiarizer(BaseDiarizer):
             "facebook/wav2vec2-base"
         )
 
-        if self.device in ("cuda", "rocm") and torch.cuda.is_available():
+        if self._runtime_device in ("cuda", "rocm") and torch.cuda.is_available():
             self._model = self._model.cuda()
 
         self._model.eval()
@@ -715,7 +760,12 @@ class TransformersEcapaDiarizer(BaseDiarizer):
         )
 
         # Move to device
-        if self.device in ("cuda", "rocm") and torch.cuda.is_available():
+        if self._runtime_device in ("cuda", "rocm") and torch.cuda.is_available():
+            if self._runtime_device == "cuda":
+                try:
+                    torch.cuda.set_device(self._runtime_device_index)
+                except Exception:
+                    pass
             inputs = {k: v.cuda() for k, v in inputs.items()}
 
         # Extract features

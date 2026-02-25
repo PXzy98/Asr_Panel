@@ -40,6 +40,24 @@ class WhisperXModel(BaseASRModel):
         self._diarize_model = None
         self._metadata = None
         self._use_standard_whisper = False  # Flag for ROCm fallback
+        self._device = "cpu"
+        self._device_index = 0
+
+    def _resolve_whisperx_device(self) -> tuple[str, int]:
+        """
+        Resolve runtime device for whisperx APIs.
+
+        whisperx APIs generally expect "cuda"/"cpu"; for multi-GPU we set CUDA current device.
+        """
+        if self._device.startswith("cuda"):
+            idx = 0
+            if ":" in self._device:
+                try:
+                    idx = int(self._device.split(":", 1)[1])
+                except Exception:
+                    idx = 0
+            return "cuda", idx
+        return "cpu", 0
 
     @property
     def name(self) -> str:
@@ -56,10 +74,13 @@ class WhisperXModel(BaseASRModel):
 
             device = self.config.device
             compute_type = self.config.compute_type
+            self._device = device
+            device_index = 0
+            whisperx_device = device
 
             # Handle different device types
             # WhisperX/faster-whisper uses ctranslate2 which only supports NVIDIA CUDA, not ROCm or DirectML
-            if device == "cuda":
+            if device.startswith("cuda"):
                 if is_rocm_available():
                     # ROCm detected - ctranslate2 doesn't support ROCm
                     # Fallback to standard whisper which uses PyTorch (ROCm compatible)
@@ -71,9 +92,18 @@ class WhisperXModel(BaseASRModel):
                     print("Note: CUDA not available, falling back to CPU")
                     device = "cpu"
                     compute_type = "int8"
+                else:
+                    whisperx_device = "cuda"
+                    if ":" in device:
+                        try:
+                            device_index = int(device.split(":", 1)[1])
+                        except Exception:
+                            device_index = 0
+                    self._device = f"cuda:{device_index}"
+                    self._device_index = device_index
 
             # Handle DirectML and other unsupported devices
-            if device in ("xpu", "dml"):
+            if device.startswith("xpu") or device == "dml":
                 # WhisperX doesn't natively support Intel XPU or DirectML
                 # Fall back to standard Whisper which supports DirectML via torch-directml
                 print(f"Note: WhisperX doesn't support {device}, using standard Whisper with DirectML/PyTorch")
@@ -83,13 +113,36 @@ class WhisperXModel(BaseASRModel):
             # Adjust compute type for CPU
             if device == "cpu" and compute_type == "float16":
                 compute_type = "int8"
+                self._device = "cpu"
+                self._device_index = 0
 
-            self._model = whisperx.load_model(
-                self.config.model_size,
-                device=device,
-                compute_type=compute_type,
-                language=self.config.language.value if self.config.language != Language.AUTO else None
-            )
+            load_kwargs = {
+                "compute_type": compute_type,
+                "language": self.config.language.value if self.config.language != Language.AUTO else None
+            }
+            if whisperx_device == "cuda":
+                load_kwargs["device_index"] = device_index
+
+            try:
+                self._model = whisperx.load_model(
+                    self.config.model_size,
+                    device=whisperx_device,
+                    **load_kwargs
+                )
+            except TypeError:
+                # Backward compatibility for whisperx versions without `device_index`.
+                load_kwargs.pop("device_index", None)
+                if whisperx_device == "cuda":
+                    try:
+                        import torch
+                        torch.cuda.set_device(device_index)
+                    except Exception:
+                        pass
+                self._model = whisperx.load_model(
+                    self.config.model_size,
+                    device=whisperx_device,
+                    **load_kwargs
+                )
 
             self._is_loaded = True
 
@@ -119,7 +172,8 @@ class WhisperXModel(BaseASRModel):
             os.environ.setdefault("PYTORCH_HIP_ALLOC_CONF", "max_split_size_mb:512")
 
         # Use PyTorch device detection which properly handles ROCm and DirectML
-        device = get_torch_device()
+        device = get_torch_device(self.config.device)
+        self._device = device
 
         print(f"Loading standard Whisper on device: {device}")
 
@@ -273,11 +327,18 @@ class WhisperXModel(BaseASRModel):
         """Align transcription for word-level timestamps."""
         try:
             import whisperx
+            runtime_device, runtime_idx = self._resolve_whisperx_device()
+            if runtime_device == "cuda":
+                try:
+                    import torch
+                    torch.cuda.set_device(runtime_idx)
+                except Exception:
+                    pass
 
             if self._align_model is None or self._metadata is None:
                 self._align_model, self._metadata = whisperx.load_align_model(
                     language_code=language,
-                    device=self.config.device
+                    device=runtime_device
                 )
 
             result = whisperx.align(
@@ -285,7 +346,7 @@ class WhisperXModel(BaseASRModel):
                 self._align_model,
                 self._metadata,
                 audio,
-                self.config.device,
+                runtime_device,
                 return_char_alignments=False
             )
             return result
@@ -358,9 +419,16 @@ class WhisperXModel(BaseASRModel):
 
                 # Load diarization model
                 if self._diarize_model is None:
+                    runtime_device, runtime_idx = self._resolve_whisperx_device()
+                    if runtime_device == "cuda":
+                        try:
+                            import torch
+                            torch.cuda.set_device(runtime_idx)
+                        except Exception:
+                            pass
                     self._diarize_model = whisperx.DiarizationPipeline(
                         use_auth_token=hf_token,
-                        device=self.config.device
+                        device=runtime_device
                     )
 
                 # Run diarization

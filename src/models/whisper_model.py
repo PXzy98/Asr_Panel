@@ -26,6 +26,7 @@ class WhisperModel(BaseASRModel):
 
     def __init__(self, config: Optional[ASRConfig] = None):
         super().__init__(config)
+        self._device = "cpu"
 
     @property
     def name(self) -> str:
@@ -47,7 +48,8 @@ class WhisperModel(BaseASRModel):
         if is_rocm_available():
             os.environ.setdefault("PYTORCH_HIP_ALLOC_CONF", "max_split_size_mb:512")
 
-        device = get_torch_device()
+        device = get_torch_device(self.config.device)
+        self._device = device
         print(f"Loading Whisper {self.config.model_size} on device: {device}")
 
         # Handle DirectML device
@@ -149,7 +151,7 @@ class WhisperModel(BaseASRModel):
         if not self._is_loaded:
             self.load_model()
 
-        from src.utils.device import is_rocm_available, get_torch_device
+        from src.utils.device import is_rocm_available
 
         options = {
             "task": self.config.task,
@@ -164,7 +166,7 @@ class WhisperModel(BaseASRModel):
             options["fp16"] = False
 
         # For DirectML, also use fp32 for stability
-        if get_torch_device() == "dml":
+        if self._device == "dml":
             options["fp16"] = False
 
         result = self._model.transcribe(audio_path, **options)

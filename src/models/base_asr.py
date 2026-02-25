@@ -131,15 +131,12 @@ class ASRConfig:
         """Auto-detect device and compute type if set to 'auto'."""
         from src.utils.device import get_torch_device, get_optimal_compute_type
 
-        if self.device == "auto":
-            self.device = get_torch_device()
-
-        # Normalize device names
-        # Note: DirectML returns "dml" but some models may need "cpu" fallback
-        if self.device == "dml":
-            # Check if the model supports DirectML, otherwise fallback
-            # Most whisper models work with DirectML via torch-directml
-            pass
+        if self.device == "auto" or self.device == "cuda":
+            # Auto-select best device (handles multi-GPU)
+            self.device = get_torch_device(self.device)
+        elif self.device:
+            # Validate specific device selection (e.g., "cuda:0", "cuda:1", "cpu")
+            self.device = get_torch_device(self.device)
 
         if self.compute_type == "auto":
             self.compute_type = get_optimal_compute_type(self.device)

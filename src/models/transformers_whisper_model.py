@@ -32,6 +32,7 @@ class TransformersWhisperModel(BaseASRModel):
     def __init__(self, config: Optional[ASRConfig] = None):
         super().__init__(config)
         self._pipeline = None
+        self._device = "cpu"
 
     @property
     def name(self) -> str:
@@ -52,15 +53,24 @@ class TransformersWhisperModel(BaseASRModel):
         )
 
         # Determine device
+        resolved_device = self.config.device
         device = -1  # CPU by default
-        if self.config.device in ["cuda", "gpu"]:
-            if torch.cuda.is_available():
-                device = 0  # First GPU
+        if resolved_device.startswith("cuda") and torch.cuda.is_available():
+            if ":" in resolved_device:
+                try:
+                    device = int(resolved_device.split(":", 1)[1])
+                except Exception:
+                    device = 0
+            else:
+                device = 0
+            self._device = f"cuda:{device}"
+        else:
+            self._device = "cpu"
 
         torch_dtype = torch.float16 if device >= 0 else torch.float32
 
         print(f"Loading Transformers Whisper: {model_id}")
-        print(f"Device: {'GPU (cuda:0)' if device >= 0 else 'CPU'}")
+        print(f"Device: {self._device if device >= 0 else 'CPU'}")
 
         self._pipeline = pipeline(
             "automatic-speech-recognition",

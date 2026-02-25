@@ -30,9 +30,15 @@ except ImportError:
     SenseVoiceModel = None
 
 try:
-    from .remote_api import RemoteAPIModel
+    from .qwen3_asr_model import Qwen3ASRModel
 except ImportError:
-    RemoteAPIModel = None
+    Qwen3ASRModel = None
+
+try:
+    from .vibevoice_asr_model import VibeVoiceASRModel
+except ImportError:
+    VibeVoiceASRModel = None
+
 
 # Audio separation utilities (替代 SpeechBrain)
 from .asteroid_model import AsteroidSeparator
@@ -53,7 +59,8 @@ __all__ = [
     # Other ASR models
     "FunASRModel",
     "SenseVoiceModel",
-    "RemoteAPIModel",
+    "Qwen3ASRModel",
+    "VibeVoiceASRModel",
     # Audio utilities (人声分离替代方案)
     "AsteroidSeparator",
     "SileroVAD",

@@ -3,27 +3,12 @@
 # DO NOT commit config.yaml to version control!
 
 # =============================================================================
-# API Keys for Remote ASR Services
+# API Keys (only HuggingFace token for Pyannote diarization)
 # =============================================================================
 api_keys:
-  # OpenAI Whisper API
-  openai_api_key: ""
-  openai_base_url: ""  # Optional: custom endpoint for OpenAI-compatible APIs
-
-  # Groq Whisper API (ultra-fast inference)
-  groq_api_key: ""
-
-  # Azure OpenAI Whisper
-  azure_api_key: ""
-  azure_endpoint: ""  # e.g., https://your-resource.openai.azure.com
-  azure_deployment_name: "whisper"
-
   # HuggingFace Token (for Pyannote speaker diarization)
   huggingface_token: ""
 
-  # Custom API
-  custom_api_url: "http://localhost:8000/transcribe"
-  custom_api_key: ""
 
 # =============================================================================
 # Model Settings
@@ -54,6 +39,17 @@ models:
     model_variant: "small"  # small, large
     keep_emotions: true
     keep_events: true
+
+  # Qwen3 ASR settings
+  qwen3:
+    model_variant: "1.7b"  # 0.6b (fast), 1.7b (accurate)
+    enable_force_alignment: false  # Enable word-level timestamps via Qwen3-ForcedAligner
+    gpu_memory_fraction: 0.9
+
+  # VibeVoice ASR settings (Microsoft)
+  vibevoice:
+    hotwords: ""  # Custom hotwords for better recognition (e.g., names, technical terms)
+    gpu_memory_fraction: 0.9
 
 # =============================================================================
 # Speaker Diarization Settings

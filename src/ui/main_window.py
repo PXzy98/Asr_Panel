@@ -28,6 +28,8 @@ from qfluentwidgets.components.widgets.frameless_window import FramelessWindow
 from .transcription_view import TranscriptionView
 from .task_list_widget import TaskListWidget
 from .settings_dialog import SettingsDialog
+from .vibevoice_view import VibeVoiceView
+from .glmasr_view import GLMASRView
 
 # Supported file extensions
 SUPPORTED_AUDIO_EXTS = {'.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.wma'}
@@ -156,6 +158,14 @@ class MainWindow(FluentWindow):
         self.results_widget.setObjectName("resultsWidget")
         self._setup_results_page()
 
+        # VibeVoice page - VibeVoice ASR dedicated interface
+        self.vibevoice_widget = VibeVoiceView()
+        self.vibevoice_widget.setObjectName("vibevoiceWidget")
+
+        # GLM ASR Nano page - 智谱AI语音识别
+        self.glmasr_widget = GLMASRView()
+        self.glmasr_widget.setObjectName("glmasrWidget")
+
         # History page - Task history
         self.history_widget = QWidget()
         self.history_widget.setObjectName("historyWidget")
@@ -169,6 +179,8 @@ class MainWindow(FluentWindow):
         # Add pages to stacked widget
         self.addSubInterface(self.home_widget, FIF.HOME, "Home")
         self.addSubInterface(self.results_widget, FIF.DOCUMENT, "Results")
+        self.addSubInterface(self.vibevoice_widget, FIF.MICROPHONE, "VibeVoice")
+        self.addSubInterface(self.glmasr_widget, FIF.IOT, "GLM ASR")
         self.addSubInterface(self.history_widget, FIF.HISTORY, "History")
         self.addSubInterface(
             self.settings_widget, FIF.SETTING, "Settings",
@@ -251,11 +263,11 @@ class MainWindow(FluentWindow):
             "Whisper (small) - ROCm/PyTorch",
             "Transformers Whisper (medium) - AMD GPU优化",
             "Transformers Whisper (base) - AMD GPU优化",
+            "Qwen3 ASR (1.7B) - 52语言支持",
+            "Qwen3 ASR (0.6B) - 轻量快速",
+            "VibeVoice ASR (7B) - 60分钟长音频+说话人",
             "FunASR (Paraformer) - 中文优化",
             "SenseVoice (Small) - 多语言",
-            "OpenAI Whisper API",
-            "Groq Whisper API",
-            "Azure Whisper API",
         ])
         self.model_combo.setCurrentIndex(0)
         self.model_combo.setMinimumWidth(200)
@@ -338,6 +350,10 @@ class MainWindow(FluentWindow):
         self.streaming_output_check.setToolTip("识别过程中实时将结果写入文件，防止程序崩溃时丢失数据")
         options_card_layout.addWidget(self.streaming_output_check)
 
+        self.force_alignment_check = CheckBox("Force Alignment (词级时间戳)")
+        self.force_alignment_check.setToolTip("为 Qwen3 ASR 等模型启用强制对齐，生成精确的词级时间戳")
+        options_card_layout.addWidget(self.force_alignment_check)
+
         left_layout.addWidget(options_card)
 
         left_layout.addStretch()
@@ -369,45 +385,6 @@ class MainWindow(FluentWindow):
 
         content_layout.addWidget(left_card, 1)
 
-        # Right side - Quick preview / drop zone
-        right_card = CardWidget()
-        right_layout = QVBoxLayout(right_card)
-        right_layout.setContentsMargins(20, 20, 20, 20)
-        right_layout.setSpacing(16)
-
-        preview_title = StrongBodyLabel("快速开始 / Quick Start")
-        right_layout.addWidget(preview_title)
-
-        # Drop zone placeholder
-        drop_zone = CardWidget()
-        drop_zone_layout = QVBoxLayout(drop_zone)
-        drop_zone_layout.setContentsMargins(40, 60, 40, 60)
-        drop_zone_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        drop_icon = SubtitleLabel("🎙️")
-        drop_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        drop_zone_layout.addWidget(drop_icon)
-
-        drop_text = BodyLabel("拖放音视频文件到此处\n或点击左侧按钮选择文件/文件夹")
-        drop_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        drop_zone_layout.addWidget(drop_text)
-
-        right_layout.addWidget(drop_zone, 1)
-
-        # Supported formats info
-        formats_label = CaptionLabel(
-            "支持格式: MP3, WAV, FLAC, M4A, AAC, OGG, MP4, MKV, AVI, MOV, WebM"
-        )
-        formats_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        right_layout.addWidget(formats_label)
-
-        # GPU Status
-        self.gpu_label = CaptionLabel("")
-        self.gpu_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        right_layout.addWidget(self.gpu_label)
-        self._update_gpu_status()
-
-        content_layout.addWidget(right_card, 1)
 
         layout.addLayout(content_layout, 1)
 
@@ -491,7 +468,6 @@ class MainWindow(FluentWindow):
         # Setup individual tabs
         self._setup_general_settings_tab()
         self._setup_model_settings_tab()
-        self._setup_api_settings_tab()
         self._setup_audio_settings_tab()
 
         # Save button
@@ -735,119 +711,6 @@ class MainWindow(FluentWindow):
         model_layout.addStretch()
         self.settings_tabs.addTab(model_tab, "模型")
 
-    def _setup_api_settings_tab(self):
-        """Setup API keys settings tab."""
-        api_tab = QWidget()
-        api_layout = QVBoxLayout(api_tab)
-        api_layout.setContentsMargins(20, 20, 20, 20)
-        api_layout.setSpacing(16)
-
-        # OpenAI Card
-        openai_card = CardWidget()
-        openai_layout = QVBoxLayout(openai_card)
-        openai_layout.setContentsMargins(16, 16, 16, 16)
-        openai_layout.setSpacing(12)
-
-        openai_title = StrongBodyLabel("OpenAI API")
-        openai_layout.addWidget(openai_title)
-
-        openai_key_row = QHBoxLayout()
-        openai_key_row.addWidget(BodyLabel("API Key:"))
-        self.openai_key_edit = TextEdit()
-        self.openai_key_edit.setMaximumHeight(32)
-        self.openai_key_edit.setPlaceholderText("sk-...")
-        openai_key_row.addWidget(self.openai_key_edit, 1)
-        openai_layout.addLayout(openai_key_row)
-
-        openai_url_row = QHBoxLayout()
-        openai_url_row.addWidget(BodyLabel("Base URL:"))
-        self.openai_base_url_edit = TextEdit()
-        self.openai_base_url_edit.setMaximumHeight(32)
-        self.openai_base_url_edit.setPlaceholderText("可选: 自定义端点 (兼容 OpenAI API)")
-        openai_url_row.addWidget(self.openai_base_url_edit, 1)
-        openai_layout.addLayout(openai_url_row)
-
-        api_layout.addWidget(openai_card)
-
-        # Groq Card
-        groq_card = CardWidget()
-        groq_layout = QVBoxLayout(groq_card)
-        groq_layout.setContentsMargins(16, 16, 16, 16)
-        groq_layout.setSpacing(12)
-
-        groq_title = StrongBodyLabel("Groq API (超快推理)")
-        groq_layout.addWidget(groq_title)
-
-        groq_key_row = QHBoxLayout()
-        groq_key_row.addWidget(BodyLabel("API Key:"))
-        self.groq_key_edit = TextEdit()
-        self.groq_key_edit.setMaximumHeight(32)
-        self.groq_key_edit.setPlaceholderText("gsk_...")
-        groq_key_row.addWidget(self.groq_key_edit, 1)
-        groq_layout.addLayout(groq_key_row)
-
-        api_layout.addWidget(groq_card)
-
-        # Azure Card
-        azure_card = CardWidget()
-        azure_layout = QVBoxLayout(azure_card)
-        azure_layout.setContentsMargins(16, 16, 16, 16)
-        azure_layout.setSpacing(12)
-
-        azure_title = StrongBodyLabel("Azure OpenAI")
-        azure_layout.addWidget(azure_title)
-
-        azure_key_row = QHBoxLayout()
-        azure_key_row.addWidget(BodyLabel("API Key:"))
-        self.azure_key_edit = TextEdit()
-        self.azure_key_edit.setMaximumHeight(32)
-        self.azure_key_edit.setPlaceholderText("Azure API Key")
-        azure_key_row.addWidget(self.azure_key_edit, 1)
-        azure_layout.addLayout(azure_key_row)
-
-        azure_endpoint_row = QHBoxLayout()
-        azure_endpoint_row.addWidget(BodyLabel("Endpoint:"))
-        self.azure_endpoint_edit = TextEdit()
-        self.azure_endpoint_edit.setMaximumHeight(32)
-        self.azure_endpoint_edit.setPlaceholderText("https://your-resource.openai.azure.com")
-        azure_endpoint_row.addWidget(self.azure_endpoint_edit, 1)
-        azure_layout.addLayout(azure_endpoint_row)
-
-        azure_deploy_row = QHBoxLayout()
-        azure_deploy_row.addWidget(BodyLabel("部署名称:"))
-        self.azure_deployment_edit = TextEdit()
-        self.azure_deployment_edit.setMaximumHeight(32)
-        self.azure_deployment_edit.setPlaceholderText("whisper")
-        azure_deploy_row.addWidget(self.azure_deployment_edit, 1)
-        azure_layout.addLayout(azure_deploy_row)
-
-        api_layout.addWidget(azure_card)
-
-        # HuggingFace Card
-        hf_card = CardWidget()
-        hf_layout = QVBoxLayout(hf_card)
-        hf_layout.setContentsMargins(16, 16, 16, 16)
-        hf_layout.setSpacing(12)
-
-        hf_title = StrongBodyLabel("Hugging Face Token")
-        hf_layout.addWidget(hf_title)
-
-        hf_key_row = QHBoxLayout()
-        hf_key_row.addWidget(BodyLabel("Token:"))
-        self.hf_token_edit = TextEdit()
-        self.hf_token_edit.setMaximumHeight(32)
-        self.hf_token_edit.setPlaceholderText("hf_...")
-        hf_key_row.addWidget(self.hf_token_edit, 1)
-        hf_layout.addLayout(hf_key_row)
-
-        hf_note = CaptionLabel("用于 Pyannote 说话人分离后端")
-        hf_layout.addWidget(hf_note)
-
-        api_layout.addWidget(hf_card)
-
-        api_layout.addStretch()
-        self.settings_tabs.addTab(api_tab, "API 密钥")
-
     def _setup_audio_settings_tab(self):
         """Setup audio processing settings tab."""
         audio_tab = QWidget()
@@ -1079,15 +942,6 @@ class MainWindow(FluentWindow):
             if hasattr(config.models, 'funasr') and hasattr(config.models.funasr, 'gpu_memory_fraction'):
                 self.gpu_memory_spin.setValue(int(config.models.funasr.gpu_memory_fraction * 100))
 
-            # API settings
-            self.openai_key_edit.setPlainText(config.api_keys.openai_api_key)
-            self.openai_base_url_edit.setPlainText(config.api_keys.openai_base_url)
-            self.groq_key_edit.setPlainText(config.api_keys.groq_api_key)
-            self.azure_key_edit.setPlainText(config.api_keys.azure_api_key)
-            self.azure_endpoint_edit.setPlainText(config.api_keys.azure_endpoint)
-            self.azure_deployment_edit.setPlainText(config.api_keys.azure_deployment_name)
-            self.hf_token_edit.setPlainText(config.api_keys.huggingface_token)
-
             # Audio settings
             sample_map = {16000: 0, 22050: 1, 44100: 2, 48000: 3}
             self.sample_rate_combo.setCurrentIndex(sample_map.get(config.audio.sample_rate, 0))
@@ -1143,14 +997,6 @@ class MainWindow(FluentWindow):
             if hasattr(config.models, 'funasr'):
                 config.models.funasr.gpu_memory_fraction = self.gpu_memory_spin.value() / 100.0
 
-            # API settings
-            config.api_keys.openai_api_key = self.openai_key_edit.toPlainText().strip()
-            config.api_keys.openai_base_url = self.openai_base_url_edit.toPlainText().strip()
-            config.api_keys.groq_api_key = self.groq_key_edit.toPlainText().strip()
-            config.api_keys.azure_api_key = self.azure_key_edit.toPlainText().strip()
-            config.api_keys.azure_endpoint = self.azure_endpoint_edit.toPlainText().strip()
-            config.api_keys.azure_deployment_name = self.azure_deployment_edit.toPlainText().strip()
-            config.api_keys.huggingface_token = self.hf_token_edit.toPlainText().strip()
 
             # Audio settings
             sample_list = [16000, 22050, 44100, 48000]
@@ -1243,10 +1089,6 @@ class MainWindow(FluentWindow):
         self._save_settings()
         super().closeEvent(event)
 
-    def _update_gpu_status(self):
-        """Update GPU status display."""
-        from src.utils.device import get_device_display_string
-        self.gpu_label.setText(get_device_display_string())
 
     def _on_browse(self):
         """Open file browser dialog."""
@@ -1365,12 +1207,14 @@ class MainWindow(FluentWindow):
             # New AMD GPU optimized
             "Transformers Whisper (medium) - AMD GPU优化": "transformers-whisper-medium",
             "Transformers Whisper (base) - AMD GPU优化": "transformers-whisper-base",
+            # Qwen3 ASR
+            "Qwen3 ASR (1.7B) - 52语言支持": "qwen3-1.7b",
+            "Qwen3 ASR (0.6B) - 轻量快速": "qwen3-0.6b",
+            # VibeVoice ASR
+            "VibeVoice ASR (7B) - 60分钟长音频+说话人": "vibevoice-7b",
             # Other models
             "FunASR (Paraformer) - 中文优化": "funasr-paraformer",
             "SenseVoice (Small) - 多语言": "sensevoice-small",
-            "OpenAI Whisper API": "openai-api",
-            "Groq Whisper API": "groq-api",
-            "Azure Whisper API": "azure-api",
         }
         return model_map.get(model_text, "whisperx-large-v3")
 
@@ -1453,6 +1297,10 @@ class MainWindow(FluentWindow):
         enable_diarization = self.diarization_check.isChecked()
         num_speakers = self.speakers_spin.value() if enable_diarization else None
         diarization_backend = self._get_selected_diarization_backend() if enable_diarization else "auto"
+
+        # Update force alignment setting in config (for Qwen3 ASR)
+        if self.controller:
+            self.controller.config.models.qwen3.enable_force_alignment = self.force_alignment_check.isChecked()
 
         # Setup streaming output if enabled
         streaming_output_path = None
